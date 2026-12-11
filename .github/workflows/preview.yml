@@ -1,0 +1,96 @@
+name: UI preview (simulator screenshot)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  preview:
+    name: 模拟器渲染截图
+    runs-on: macos-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 选 Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+          xcodebuild -version
+
+      - name: 编译模拟器版本
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project LTX.xcodeproj \
+            -scheme LTX \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: 启动模拟器并安装
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone" | head -n 1 | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')
+          echo "device=$DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b || true
+          APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" | head -n 1)
+          echo "app=$APP"
+          xcrun simctl install "$DEVICE" "$APP"
+          echo "$DEVICE" > /tmp/device.txt
+
+      - name: 灌入样例数据（封面用本地文件）
+        run: |
+          set -euo pipefail
+          DEVICE=$(cat /tmp/device.txt)
+          DATA=$(xcrun simctl get_app_container "$DEVICE" com.local.ltx data)
+          echo "data=$DATA"
+          python3 tools/seed_preview.py "$DATA"
+      - name: 起服务 + 启动 App + 截图
+        run: |
+          set -euo pipefail
+          DEVICE=$(cat /tmp/device.txt)
+
+          xcrun simctl terminate "$DEVICE" com.local.ltx || true
+          xcrun simctl launch "$DEVICE" com.local.ltx || true
+          sleep 14
+          xcrun simctl io "$DEVICE" screenshot shot-grid.png
+          xcrun simctl terminate "$DEVICE" com.local.ltx || true
+          xcrun simctl launch "$DEVICE" com.local.ltx --lan || true
+          sleep 6
+          xcrun simctl io "$DEVICE" screenshot shot-lan.png
+
+          xcrun simctl terminate "$DEVICE" com.local.ltx || true
+          xcrun simctl launch "$DEVICE" com.local.ltx --detail || true
+          sleep 8
+          xcrun simctl io "$DEVICE" screenshot shot-detail.png
+
+          xcrun simctl terminate "$DEVICE" com.local.ltx || true
+          xcrun simctl launch "$DEVICE" com.local.ltx --detail --zoom || true
+          sleep 9
+          xcrun simctl io "$DEVICE" screenshot shot-zoom.png
+
+          xcrun simctl terminate "$DEVICE" com.local.ltx || true
+          xcrun simctl launch "$DEVICE" com.local.ltx --detail --scrollshots || true
+          sleep 9
+          xcrun simctl io "$DEVICE" screenshot shot-shots.png
+
+          xcrun simctl terminate "$DEVICE" com.local.ltx || true
+          xcrun simctl launch "$DEVICE" com.local.ltx --detail --zoomshot || true
+          sleep 9
+          xcrun simctl io "$DEVICE" screenshot shot-zoomshot.png
+          ls -lh shot-*.png
+      - name: 上传截图
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-preview
+          path: |
+            shot-grid.png
+            shot-lan.png
+            shot-detail.png
+            shot-zoom.png
+            shot-shots.png
+            shot-zoomshot.png
+          retention-days: 7

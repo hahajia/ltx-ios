@@ -1,0 +1,17 @@
+﻿const BASE='http://127.0.0.1:8790';
+const j = await (await fetch(BASE+'/api/catalogue')).json();
+const n=j.items.length;
+const cov=j.items.filter(x=>x.cover).length;
+const shot=j.items.filter(x=>x.shot).length;
+const sub=j.items.filter(x=>x.subtitle).length;
+console.log({items:n, cover:cov, shot:shot, subtitle:sub});
+const withCover=j.items.find(x=>x.cover);
+const r=await fetch(withCover.cover);
+console.log('cover', withCover.code, r.status, (await r.arrayBuffer()).byteLength, r.headers.get('content-type'));
+const withSub=j.items.find(x=>x.subtitle);
+const s=await fetch(withSub.subtitle);
+console.log('srt', withSub.code, s.status, (await s.text()).length);
+const withShot=j.items.find(x=>x.shot);
+const sh=await fetch(withShot.shot);
+console.log('shot', withShot.code, sh.status, (await sh.arrayBuffer()).byteLength);
+process.exit(0);
