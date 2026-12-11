@@ -1,0 +1,11 @@
+* text=auto
+*.swift text
+*.m text
+*.h text
+*.plist text
+*.json text
+*.js text
+*.yml text
+*.md text
+*.sh text eol=lf
+*.bat text eol=crlf

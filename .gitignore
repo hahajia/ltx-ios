@@ -1,0 +1,18 @@
+# macOS / Xcode
+.DS_Store
+build/
+DerivedData/
+out/
+*.ipa
+*.xcuserstate
+xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+
+# 本地服务日志
+pc-server/*.log
+
+# 系统垃圾
+Thumbs.db
+desktop.ini
